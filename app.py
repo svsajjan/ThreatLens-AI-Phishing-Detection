@@ -110,7 +110,56 @@ def extract_features(url):
     except Exception:
         return [0] * 31
 
-def show_reason_pie():
+def show_reason_pie(url, prediction, confidence):
+    # -------------------------------
+    # Raw scoring (0–100 scale)
+    # -------------------------------
+
+    rule_score = 0
+    structure_score = 0
+    security_score = 0
+
+    # Rule-based signals
+    if "@" in url:
+        rule_score += 30
+    if any(word in url for word in SUSPICIOUS_KEYWORDS):
+        rule_score += 40
+    if re.search(r'\d{1,3}(\.\d{1,3}){3}', url):
+        rule_score += 30
+
+    rule_score = min(rule_score, 100)
+
+    # URL structure
+    if len(url) > 75:
+        structure_score += 40
+    if "-" in url:
+        structure_score += 30
+    if url.count('.') > 3:
+        structure_score += 30
+
+    structure_score = min(structure_score, 100)
+
+    # Security signals
+    if url.startswith("https://"):
+        security_score = 90
+    else:
+        security_score = 30
+
+    # ML confidence already 0–100
+    ml_score = confidence
+
+    # -------------------------------
+    # Normalize to 100%
+    # -------------------------------
+    total = rule_score + structure_score + security_score + ml_score
+
+    values = [
+        (rule_score / total) * 100,
+        (structure_score / total) * 100,
+        (ml_score / total) * 100,
+        (security_score / total) * 100
+    ]
+
     labels = [
         "Rule-based Checks",
         "URL Structure",
@@ -118,49 +167,28 @@ def show_reason_pie():
         "Security Signals"
     ]
 
-    values = [30, 25, 30, 15]
-
-    colors = [
-        "#ef4444",  # Red (Risk rules)
-        "#38bdf8",  # Blue (Structure)
-        "#22d3ee",  # Cyan (ML)
-        "#22c55e"   # Green (Security)
-    ]
+    colors = ["#ef4444", "#38bdf8", "#22d3ee", "#22c55e"]
 
     fig, ax = plt.subplots(figsize=(5.5, 5.5), facecolor="#020617")
     ax.set_facecolor("#020617")
 
-    wedges, texts, autotexts = ax.pie(
+    ax.pie(
         values,
         labels=labels,
         colors=colors,
         autopct="%1.0f%%",
         startangle=140,
-        wedgeprops=dict(
-            edgecolor="#020617",
-            linewidth=2
-        ),
-        textprops=dict(
-            color="#e5e7eb",
-            fontsize=11,
-            weight="bold"
-        )
+        wedgeprops=dict(edgecolor="#020617", linewidth=2),
+        textprops=dict(color="#e5e7eb", fontsize=11, weight="bold")
     )
-
-    for autotext in autotexts:
-        autotext.set_color("#e5e7eb")
-        autotext.set_fontsize(11)
-        autotext.set_weight("bold")
 
     ax.set_title(
-        "Threat Analysis Breakdown",
+        "Threat Contribution Analysis",
         color="#e5e7eb",
         fontsize=14,
-        fontweight="bold",
-        pad=18
+        fontweight="bold"
     )
 
-    plt.tight_layout()
     st.pyplot(fig)
 
 def explain_prediction(prediction, reasons):
